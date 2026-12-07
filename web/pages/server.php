@@ -13,3 +13,7 @@
 if (!defined('GUNGAME_WEB')) { http_response_code(404); exit; }
 ?>
 <?php require __DIR__ . '/servers.php'; ?>
+
+<section class="panel"><a class="detail-button" href="<?= h(portal_url(['view'=>'monitoring','server'=>$server,'lang'=>$languagePreference])) ?>"><?= translate('monitor.title') ?> →</a></section>
+
+<?php if ($db instanceof PDO && isset($ggSchema)) gg_portal_history_summary($db,$ggSchema,$server,'all'); ?>

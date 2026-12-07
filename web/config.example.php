@@ -16,11 +16,38 @@ return [
     'database'=>'amx',
     'username'=>'gungame_readonly',
     'password'=>'CHANGE_ME',
+    // Optional private cache directory, outside the web root, mode 0700.
+    'chart_cache'=>['directory'=>'','ttl'=>60],
     'tables'=>[
+        'player_names'=>'gg_player_names',
+        'player_countries'=>'gg_player_countries',
+        'player_sessions'=>'gg_player_sessions',
+        'players'=>'gg_players', // Optional identity table; no web-side creation.
         'stats'=>'gg_stats',
         'streaks'=>'gg_streaks',
-        'lastgame'=>'gg_winmotd'
+        'lastgame'=>'gg_winmotd',
+        'combat'=>'gg_stats_combat',
+        'skill'=>'gg_stats_skill',
+        'skill_history'=>'gg_stats_skill_history',
+        'activity'=>'gg_stats_activity',
+        'weapons'=>'gg_stats_weapons',
+        'weapon_rating'=>'gg_stats_weapon_rating',
+        'weapon_matchups'=>'gg_stats_weapon_matchups',
+        'progression'=>'gg_stats_progression',
+        'rating_events'=>'gg_stats_rating_events',
+        'match_history'=>'gg_match_history',
+        'seasons'=>'gg_stats_seasons',
+        'season_players'=>'gg_stats_season_players',
+        'season_awards'=>'gg_stats_season_awards',
+        'health_live'=>'gg_health_live',
+        'health_history'=>'gg_health_history',
+        'health_routines'=>'gg_health_routines',
+        'health_events'=>'gg_health_events',
+        'health_engine'=>'gg_health_engine',
     ],
+
+    // Optional modules; omitted keys default to enabled.
+    'modules'=>['combat'=>true,'skill'=>true,'skill_history'=>true,'activity'=>true],
 
     'title' => 'GunGame AMXX 3++ | Rankings & Live Server Statistics',
     'site_url' => 'https://example.tld/',
@@ -46,6 +73,8 @@ return [
 
     // Public UDP server queries; optional explicit allowlist of IP:port entries.
     'gameservers' => [
+        // Optional per-server artwork folder (cstrike, czero, css, csgo).
+        'game_folders' => [],
         'enabled' => true,
         'allowed_servers' => [],
         // Optional per-server statistics URLs; empty means automatic rule detection.

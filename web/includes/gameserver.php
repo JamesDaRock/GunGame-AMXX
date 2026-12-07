@@ -32,22 +32,7 @@ function ggTargets(array $addresses, array $settings): array
     return array_slice(array_values($targets), 0, 32);
 }
 
-function ggMapImage(string $game, string $map): string
-{
-    $base = 'assets/images/maps/';
-    $game = $game === 'cscz' ? 'cscz' : 'cs16';
-    if (preg_match('/^[a-z0-9_-]+$/D', $map)) {
-        foreach (array_unique([$game, 'cs16']) as $folder) {
-            foreach (['webp', 'jpg', 'png'] as $ext) {
-                $path = $base . $folder . '/' . $map . '.' . $ext;
-                if (is_file(dirname(__DIR__) . '/' . $path)) {
-                    return $path;
-                }
-            }
-        }
-    }
-    return $base . 'noimage.jpg';
-}
+require_once __DIR__ . '/game_assets.php';
 
 /** Accept only map identifiers, never arbitrary file paths. */
 function ggMapName($value): string
@@ -151,7 +136,8 @@ function ggQuery(array $targets, array $settings, array $previous = []): array
     foreach ($targets as $address) {
         $r = $results[$address] ?? [];
         $online = !empty($r['gq_online']) && isset($r['hostname'], $r['map']);
-        $game = strtolower((string)($r['game_dir'] ?? '')) === 'czero' ? 'cscz' : 'cs16';
+        $game = ggGameFolder((string)($r['game_dir'] ?? ''));
+        if ($game === '') $game = ggGameFolder((string)($settings['game_folders'][$address] ?? $previous[$address]['game'] ?? '')); 
         $map = ggMapName($r['map'] ?? '');
         $last = $previous[$address] ?? [];
         $lastMap = ggMapName($last['last_observed_map'] ?? $last['map'] ?? '');
@@ -168,7 +154,7 @@ function ggQuery(array $targets, array $settings, array $previous = []): array
             $remaining = '';
         }
         $players = max(0, (int)($r['num_players'] ?? 0));
-        $bots = isset($r['num_bots']) ? max(0, min($players, (int)$r['num_bots'])) : null;
+        $bots = isset($r['num_bots']) && is_numeric($r['num_bots']) && $r['num_bots']>=0 && $r['num_bots']<=$players ? (int)$r['num_bots'] : null;
         // Expose only public A2S player fields, never internal query metadata.
         $connectedPlayers = null;
         if ($online && !empty($r['players']) && is_array($r['players'])) {

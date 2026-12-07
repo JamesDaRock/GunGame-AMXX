@@ -1,6 +1,9 @@
 DirectoryIndex disabled
 DirectoryIndex index.php
-<FilesMatch "^(config\.php|config\.example\.php|README\.md)$">
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(config\.php|config\.example\.php|[^/]+\.md)$">
     Require all denied
 </FilesMatch>
 

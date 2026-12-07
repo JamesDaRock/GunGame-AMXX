@@ -163,6 +163,6 @@ td,th {
     <td><span class="muted"><?= t('NÄCHSTE MAP','NEXT MAP') ?></span><p class="accent"><b><?= h($meta['name']) ?></b></p></td>
 </tr>
 </table>
-<div class="footer muted"><?= h($meta['serverip']) ?> · <?= h($finished->format($de ? 'd.m.Y – H:i:s' : 'Y-m-d – H:i:s')) ?><p class="accent">gungame.pur3gaming.com</p></div>
+<div class="footer muted"><?= h($meta['serverip']) ?> · <?= h($finished->format($de ? 'd.m.Y – H:i:s' : 'Y-m-d – H:i:s')) ?><p class="accent"><?= h(GG_PROJECT_WEBSITE) ?></p></div>
 <?php endif; ?></body>
 </html>

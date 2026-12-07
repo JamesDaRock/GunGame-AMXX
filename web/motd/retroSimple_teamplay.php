@@ -148,7 +148,7 @@ $winnerName = [1 => t('Terroristen', 'Terrorists'), 2 => t('Counter-Terroristen'
                 <strong class="accent"><?= h($meta['name']) ?></strong>
             </div>
         <?php endif; ?>
-        <p class="muted">gungame.pur3gaming.com</p>
+        <p class="muted"><?= h(GG_PROJECT_WEBSITE) ?></p>
     </div>
 </body>
 </html>

@@ -24,7 +24,17 @@ $groups = [
         <span class="eyebrow">GUNGAME AMXX 3++</span>
         <h2><?= translate('credits_intro') ?></h2>
         <p><?= translate('credits_project') ?></p>
-        <a href="https://github.com/JamesDaRock/GunGame-AMXX">JamesDaRock · GitHub</a>
+        <dl>
+            <?php foreach (['development'=>GG_DEVELOPMENT, 'developer'=>GG_DEVELOPER, 'maintainer'=>GG_MAINTAINER, 'original_author'=>GG_ORIGINAL_AUTHOR, 'original_version'=>GG_ORIGINAL_VERSION] as $key => $value): ?>
+                <dt><?= h(translate('project.' . $key)) ?></dt>
+                <dd><?= h($value) ?></dd>
+            <?php endforeach; ?>
+        </dl>
+        <ul>
+            <?php foreach (['website'=>GG_PROJECT_WEBSITE, 'developer_website'=>GG_DEVELOPER_WEBSITE, 'repository'=>GG_REPOSITORY] as $key => $address): ?>
+                <li><?= h(translate('project.' . $key)) ?>: <a href="<?= h($address) ?>"><?= h($address) ?></a></li>
+            <?php endforeach; ?>
+        </ul>
     </section>
     <section class="panel credits-original">
         <h2>Avalanche · GunGame AMXX 2.13c</h2>

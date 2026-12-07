@@ -18,7 +18,10 @@
 
 // File entry point and strict typing.
 declare(strict_types = 1);
+ini_set('display_errors', '0');
 header('Content-Type: text/html; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
 require_once __DIR__ . '/assets.php';
 
 // Load the local installation configuration.
@@ -29,6 +32,9 @@ if (!is_file($configFile)) {
 }
 $c = require $configFile;
 portal_resolve();
+// Reject array-shaped query values before any scalar reader or route lookup.
+foreach (['server','history_game'] as $scopeKey) { if (isset($_GET[$scopeKey]) && !is_string($_GET[$scopeKey])) $_GET[$scopeKey]='!invalid'; }
+$_GET = array_filter($_GET, 'is_string');
 $timezone = $c['timezone'] ?? 'UTC';
 if (!is_string($timezone) || !in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
     $timezone = 'UTC';
