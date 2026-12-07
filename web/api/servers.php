@@ -52,14 +52,24 @@ try {
         }
         unset($card);
     } catch (Throwable $e) {
-        error_log('GunGame previous match: ' . $e->getMessage());
+        error_log('GunGame previous match unavailable');
     }
     // Resolve map assets after reading the live cache, so image updates never
     // require invalidating or refreshing the gameserver query cache.
     require_once dirname(__DIR__) . '/includes/assets.php';
     foreach ($data['servers'] as &$card) {
+        $card['game'] = ggGameFolder((string)($settings['game_folders'][$card['address']] ?? $card['game'] ?? ''));
+        $gameImage = ggGameAsset($card['game']);
+        $card['game_image'] = $gameImage !== '' ? asset_url($gameImage) : '';
         foreach (['image' => 'map', 'previous_image' => 'previous_map', 'next_image' => 'next_map'] as $field => $mapField) {
             $card[$field] = asset_url(ggMapImage($card['game'], $card[$mapField] ?? ''));
+        }
+    }
+    unset($card);
+    require_once dirname(__DIR__) . '/includes/public_players.php';
+    foreach ($data['servers'] as &$card) {
+        if (!empty($card['online'])) {
+            $card=gg_public_population($card);
         }
     }
     unset($card);
@@ -68,7 +78,7 @@ try {
     unset($data['key']);
     echo json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 } catch (Throwable $e) {
-    error_log('GunGame server status: ' . $e->getMessage());
+    error_log('GunGame server status unavailable');
     http_response_code(503);
     echo '{"error":true}';
 }

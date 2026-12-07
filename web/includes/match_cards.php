@@ -27,8 +27,7 @@ require_once __DIR__ . '/match_display.php';
         $map = ggMapName($match['authid']);
         $nextMap = ggMapName($match['name']);
         $duration = ctype_digit((string)$match['weapon']) ? (int)$match['weapon'] : null;
-        $image = ggMapImage('cs16', $map);
-        if ($image === 'assets/images/maps/noimage.jpg' && $map !== '') $image = ggMapImage('cscz', $map);
+        $image = ggMapImage(ggAssetServerGame($match['serverip']), $map);
     ?>
         <article class="panel match-summary-card">
             <div class="section-title"><strong data-match-server="<?= h($match['serverip']) ?>"><?= h(matchServerName($match['serverip'])) ?></strong><span class="match-mode"><?= translate((int)$match['flags'] !== 0 ? 'mode.team' : 'mode.solo') ?></span></div>
@@ -52,7 +51,7 @@ require_once __DIR__ . '/match_display.php';
                             <small><?= num(count($entry['winners'])) ?> <?= translate('match.winners') ?></small>
                         <?php else: ?>
                         <?php foreach ($entry['winners'] as $winner): ?>
-                            <a href="<?= h(url(['view'=>'player','player'=>$winner['authid'],'server'=>$match['serverip']])) ?>"><?= h($winner['name']) ?></a>
+                            <a href="<?= h(url(['view'=>'player','player'=>$winner['authid'],'server'=>$match['serverip']])) ?>"><?= gg_player_label($winner['name'],$winner['authid'],$match['serverip']) ?></a>
                         <?php endforeach; ?>
                         <?php if (!$entry['winners']): ?><strong><?= translate('match.unknown') ?></strong><?php endif; ?>
                         <?php endif; ?>
@@ -64,7 +63,7 @@ require_once __DIR__ . '/match_display.php';
                     <div class="match-result-groups">
                     <?php foreach ($isTeam?matchGroups($entry['rows']):[0=>$entry['rows']] as $team=>$rows): ?>
                         <div><?php if ($isTeam): ?><h3 class="team-name team-<?= $team ?>"><?= matchTeamLabel($team) ?> (<?= num(count($rows)) ?>)<?= $team===$winningTeam?' · '.translate('match.winner'):'' ?></h3><?php endif; ?>
-                        <div class="match-team-members<?= $isTeam?'':' match-solo-members' ?>"><?php foreach ($rows as $r): $soloWinner=!$isTeam && (int)$r['id']===(int)$match['points']; ?><a class="team-name team-<?= $team ?><?= $soloWinner?' match-member-winner':'' ?>" href="<?= h(url(['view'=>'player','player'=>$r['authid'],'server'=>$match['serverip']])) ?>"><?php if($soloWinner): ?><svg class="match-rank-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 14v5m-4 2h8m-6-2h4"/></svg><?php endif; ?><?= h($r['name']) ?></a><?php endforeach; ?></div></div>
+                        <div class="match-team-members<?= $isTeam?'':' match-solo-members' ?>"><?php foreach ($rows as $r): $soloWinner=!$isTeam && (int)$r['id']===(int)$match['points']; ?><a class="team-name team-<?= $team ?><?= $soloWinner?' match-member-winner':'' ?>" href="<?= h(url(['view'=>'player','player'=>$r['authid'],'server'=>$match['serverip']])) ?>"><?php if($soloWinner): ?><svg class="match-rank-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 14v5m-4 2h8m-6-2h4"/></svg><?php endif; ?><?= gg_player_label($r['name'],$r['authid'],$match['serverip']) ?></a><?php endforeach; ?></div></div>
                     <?php endforeach; ?></div>
                 </details>
             <?php endif; ?>

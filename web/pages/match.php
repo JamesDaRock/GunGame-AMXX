@@ -27,7 +27,7 @@ $levels=array_unique(array_column($rows,'level'));
 <?php $position=0;$rank=0;$previous=null; foreach($rows as $r): $position++; $level=(int)$r['level']; if($previous!==$level)$rank=$position; $previous=$level; $winner=!$isTeam && (int)$r['id']===(int)$meta['points']; ?>
 <tr class="<?= $winner?'match-winning-row':'' ?>">
 <?php if(!$isTeam): ?><td><?php if($winner): ?><svg class="match-rank-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 14v5m-4 2h8m-6-2h4"/></svg><?php endif; ?><?= num($rank) ?></td><?php endif; ?>
-<td><a class="team-name team-<?= $team ?>" href="<?= h(url(['view'=>'player','player'=>$r['authid'],'server'=>$meta['serverip']])) ?>"><?= h($r['name']) ?></a><?php if($isTeam && $winning && ((int)$r['flags']&4)): ?> <small class="solo-winner"><?= translate('match.final_kill') ?></small><?php endif; ?></td>
+<td><a class="team-name team-<?= $team ?>" href="<?= h(url(['view'=>'player','player'=>$r['authid'],'server'=>$meta['serverip']])) ?>"><?= gg_player_label($r['name'],$r['authid'],$meta['serverip']) ?></a><?php if($isTeam && $winning && ((int)$r['flags']&4)): ?> <small class="solo-winner"><?= translate('match.final_kill') ?></small><?php endif; ?></td>
 <td><?= num($level) ?></td><td><?= h(matchWeapon((string)$r['weapon'])) ?></td><td><?= num($r['wins']) ?></td><td><?= num($r['points']) ?></td></tr>
 <?php endforeach; ?></tbody></table></div></div>
 <?php endforeach; ?></div>

@@ -22,17 +22,19 @@ if ($route === 'match') {
     return;
 }
 // Latest complete match is independent of every history filter.
-$m=$db->query("SELECT m.* FROM $mt m WHERE $complete ORDER BY m.timestamp DESC,m.serverip ASC LIMIT 1")->fetch();
+[$ls,$la]=gg_scope_table($db,$mt,$server,"m.serverip"); $lst=$db->prepare("SELECT m.* FROM $mt m WHERE $complete$ls ORDER BY m.timestamp DESC,m.serverip ASC LIMIT 1");$lst->execute($la);$m=$lst->fetch();
 if ($m) { $loadRows->execute(['s'=>$m['serverip'],'t'=>$m['timestamp']]); $latestMatches=[matchEntry($m,$loadRows->fetchAll())]; }
 $servers=$db->query("SELECT DISTINCT serverip FROM $mt WHERE id=0 ORDER BY serverip")->fetchAll(PDO::FETCH_COLUMN);
 $maps=$db->query("SELECT DISTINCT authid FROM $mt WHERE id=0 AND authid<>'' ORDER BY authid")->fetchAll(PDO::FETCH_COLUMN);
+if(isset($ggSchema['match_history']['columns']['played_map'],$ggSchema['match_history']['columns']['serverip'])) { $ht=$ggSchema['match_history']['table']; $maps=array_values(array_unique(array_merge($maps,$db->query("SELECT DISTINCT played_map FROM $ht WHERE played_map<>''")->fetchAll(PDO::FETCH_COLUMN)))); sort($maps); $servers=array_values(array_unique(array_merge($servers,$db->query("SELECT DISTINCT serverip FROM $ht")->fetchAll(PDO::FETCH_COLUMN)))); }
 $mapFilter=is_string($_GET['map'] ?? null) && in_array($_GET['map'],$maps,true) ? $_GET['map'] : '';
-if (!in_array($server,$servers,true)) $server='';
+$identity=gg_identity_source($ggSchema,$c['tables']['stats']);
+$servers=array_values(array_unique(array_merge($servers,$db->query("SELECT DISTINCT serverip FROM $identity i")->fetchAll(PDO::FETCH_COLUMN)))); sort($servers);
+
 function historyDate($v): string { if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$v)) return ''; $d=DateTimeImmutable::createFromFormat('!Y-m-d',$v); return $d && $d->format('Y-m-d')===$v ? $v : ''; }
 $from=historyDate($_GET['from'] ?? ''); $to=historyDate($_GET['to'] ?? '');
 $matchLanguageParams=['map'=>$mapFilter,'from'=>$from,'to'=>$to];
-$where=$complete; $args=[];
-if ($server!=='') { $where.=' AND m.serverip=:s'; $args['s']=$server; }
+[$scope,$args]=gg_game_scope($servers,gg_scope_game(),$server,'m.serverip'); $where=$complete.$scope;
 if ($mode!=='all') $where.=$mode==='team'?' AND m.flags<>0':' AND m.flags=0';
 if ($mapFilter!=='') { $where.=' AND m.authid=:map'; $args['map']=$mapFilter; }
 if ($from!=='') { $where.=' AND m.timestamp>=:from'; $args['from']=strtotime($from); }

@@ -45,7 +45,7 @@ if (!defined('GUNGAME_WEB')) { http_response_code(404); exit; }
                         </i>
                         <small><?= translate('overview.record') ?></small>
                         <strong><?= num($record['streak']??0) ?></strong>
-                        <small><?= isset($record['name'])?h($record['name']):translate('overview.no_record') ?></small>
+                        <small><?= isset($record['name'])?gg_player_label($record['name'],$record['authid'],$record['serverip']):translate('overview.no_record') ?></small>
                     </article>
                 </section>
 <?php if ($page===1 && $q==='' && $players): ?>
@@ -70,7 +70,7 @@ if (!defined('GUNGAME_WEB')) { http_response_code(404); exit; }
                                         <?= $i+1 ?>
                                     </span>
                                     <a class="player" href="<?= h(url(['view'=>'player','player'=>$p['authid'],'server'=>$p['serverip']])) ?>">
-                                        <?= h($p['name']) ?>
+                                        <?= gg_player_label($p['name'],$p['authid'],$p['serverip']) ?>
                                     </a>
                                     <strong><?= num($p[$sort]) ?></strong>
                                     <small><?= $sort==='points'?translate('stats.points'):translate('stats.wins') ?></small>
@@ -82,3 +82,7 @@ if (!defined('GUNGAME_WEB')) { http_response_code(404); exit; }
                 <p><a href="<?= h(url(['view'=>'top10'])) ?>"><?= translate('navigation.top10') ?> →</a></p>
                 <?php if ($liveEnabled) require __DIR__ . '/servers.php'; ?>
                 <?php require __DIR__ . '/../includes/match_cards.php'; ?>
+
+<section class="panel"><a class="detail-button" href="<?= h(portal_url(['view'=>'monitoring','server'=>$server,'lang'=>$languagePreference])) ?>"><?= translate('monitor.title') ?> →</a></section>
+
+<?php if ($db instanceof PDO && isset($ggSchema)) gg_portal_history_summary($db,$ggSchema,$server,$mode); ?>

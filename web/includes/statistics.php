@@ -43,7 +43,7 @@ $auth = (function_exists('mb_substr') ? mb_substr($auth, 0, 64) : substr($auth, 
 // Build navigation URLs while retaining active filters.
 function url(array $patch = []): string {
     global $mode, $sort, $q, $server, $page, $languagePreference, $route, $auth, $leaderLimit;
-    return portal_url(array_merge(['lang' => $languagePreference, 'mode' => $mode, 'sort' => $sort, 'q' => $q, 'server' => $server, 'view' => $route, 'p' => $page, 'player' => $auth, 'per_page' => in_array($route, ['leaderboard','players'], true) ? $leaderLimit : null], $patch));
+    return portal_url(array_merge(['month' => $_GET['month'] ?? '', 'rank_metric' => $_GET['rank_metric'] ?? 'classic', 'ep' => $_GET['ep'] ?? 1, 'history_game' => $_GET['history_game'] ?? '', 'lang' => $languagePreference, 'mode' => $mode, 'sort' => $sort, 'q' => $q, 'server' => $server, 'view' => $route, 'p' => $page, 'player' => $auth, 'per_page' => in_array($route, ['leaderboard','players'], true) ? $leaderLimit : null], $patch));
 }
 
 // Read dashboard data using prepared statements.
@@ -55,6 +55,17 @@ try {
     $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $c['host'], (int)($c['port'] ?? 3306), $c['database']);
     $db = new PDO($dsn, $c['username'], $c['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
 
+    if (in_array($route, ['overview','server','players','player','weapons','leaderboard','top10','matches','match','monitoring'], true)) {
+        require_once __DIR__.'/schema.php';
+        require_once __DIR__.'/extended_players.php';
+        $ggSchema=gg_schema($db,$c);
+        require_once __DIR__.'/web02.php';
+        require_once __DIR__.'/game_scope.php';
+        require_once __DIR__.'/identity.php';
+        gg_identity_games($db,$ggSchema);
+    }
+
+    if (in_array($route,['weapons','monitoring'],true)) return;
     if (in_array($route, ['matches', 'match'], true)) {
         require __DIR__ . '/match_history.php';
         return;
@@ -77,17 +88,13 @@ try {
 
     // Discover available server filters.
     $servers = $db->query('SELECT DISTINCT serverip FROM ' . $c['tables']['stats'] . ' ORDER BY serverip')->fetchAll(PDO::FETCH_COLUMN);
-    if ($server !== '' && !in_array($server, $servers, true) && $route !== 'server' && $route !== 'player') {
-        $server = '';
+    if (gg_scope_game()==='' && $server !== '!invalid' && $server !== '' && !in_array($server, $servers, true) && $route !== 'server' && $route !== 'player') {
+        $server = '!invalid';
     }
 
     // Build ranking filters and pagination.
-    $where = ' WHERE 1=1';
-    $params = [];
-    if ($server !== '') {
-        $where .= ' AND serverip=:server';
-        $params['server'] = $server;
-    }
+    [$scope,$scopeArgs]=gg_game_scope($servers,gg_scope_game(),$server);
+    $where = ' WHERE 1=1'.$scope; $params=$scopeArgs;
     if ($q !== '') {
         $where .= ' AND (name LIKE :search OR authid LIKE :search2)';
         $params['search'] = '%' . $q . '%';
@@ -112,23 +119,16 @@ try {
     $players = $st->fetchAll();
 
     // Load aggregate statistics for the selected server scope.
-    $sw = $server !== '' ? ' WHERE serverip=:s' : '';
+    $sw = ' WHERE 1=1'.$scope;
     $st = $db->prepare("SELECT COUNT(*) AS players,COALESCE(SUM($wins),0) AS wins,COALESCE(SUM($points),0) AS points FROM " . $c['tables']['stats'] . $sw);
-    if ($server !== '') {
-        $st->bindValue(':s', $server);
-    }
-    $st->execute();
+    $st->execute($scopeArgs);
     $summary = $st->fetch();
-    $st = $db->prepare('SELECT name,authid,streak,timestamp,serverip FROM ' . $c['tables']['streaks'] . " WHERE type=:type" . ($server !== '' ? ' AND serverip=:server' : '') . " ORDER BY streak DESC LIMIT 1");
-    $st->bindValue(':type', $mode === 'team' ? '1R' : '0R');
-    if ($server !== '') {
-        $st->bindValue(':server', $server);
-    }
-    $st->execute();
+    $st = $db->prepare('SELECT name,authid,streak,timestamp,serverip FROM ' . $c['tables']['streaks'] . " WHERE type=:type" . $scope . " ORDER BY streak DESC LIMIT 1");
+    $st->execute(['type'=>$mode === 'team' ? '1R' : '0R']+$scopeArgs);
     $record = $st->fetch() ?: null;
 
     // Load an optional player profile.
-    if ($auth !== '') {
+    if ($auth !== '' && !($route==='player' && gg_scope_game()!=='' && $server==='')) {
         $st = $db->prepare('SELECT * FROM ' . $c['tables']['stats'] . ' WHERE authid=:auth' . ($server !== '' ? ' AND serverip=:server' : '') . ' ORDER BY timestamp DESC LIMIT 1');
         $st->bindValue(':auth', $auth);
         if ($server !== '') {
@@ -136,11 +136,36 @@ try {
         }
         $st->execute();
         $profile = $st->fetch() ?: null;
+        if ($route==='player') {
+            if(gg_scope_game()!=='' && ggAssetServerGame($server)!==gg_scope_game()) { $profile=null; return; }
+            $source=gg_identity_source($ggSchema,$c['tables']['stats']);
+            $st=$db->prepare("SELECT serverip FROM $source i WHERE authid=? ORDER BY serverip"); $st->execute([$auth]); $ggProfileServers=$st->fetchAll(PDO::FETCH_COLUMN); if(gg_scope_game()!=='')$ggProfileServers=array_values(array_filter($ggProfileServers,fn($s)=>ggAssetServerGame($s)===gg_scope_game()));
+            if (!$profile && $ggProfileServers && ($server==='' || in_array($server,$ggProfileServers,true))) {
+                $chosen=$server?:$ggProfileServers[0];
+                $name=gg_identity_name($c['tables']['stats'],$ggSchema);
+                $st=$db->prepare("SELECT i.authid,i.serverip,$name AS name FROM $source i LEFT JOIN {$c['tables']['stats']} c ON c.authid=i.authid AND c.serverip=i.serverip WHERE i.authid=? AND i.serverip=?"); $st->execute([$auth,$chosen]);
+                $profile=$st->fetch()?:null;
+                if ($profile) $profile+=array_fill_keys(['wins','points','streak','wins_tp','points_tp','streak_tp','timestamp'],null);
+            }
+            if ($profile) {
+                $name=gg_identity_name($c['tables']['stats'],$ggSchema);
+                $st=$db->prepare("SELECT $name FROM $source i LEFT JOIN {$c['tables']['stats']} c ON c.authid=i.authid AND c.serverip=i.serverip WHERE i.authid=? AND i.serverip=?"); $st->execute([$profile['authid'],$profile['serverip']]); $profile['name']=$st->fetchColumn()?:$profile['name'];
+                $ggProfile=gg_player_data($db,$ggSchema,$profile['authid'],$profile['serverip']);
+            }
+        }
+    }
+    if ($route==='player' && $auth!=='' && gg_scope_game()!=='' && $server==='') {
+        $source=gg_identity_source($ggSchema,$c['tables']['stats']);
+        [$ps,$pa]=gg_scope_pos($db->query("SELECT DISTINCT serverip FROM $source i")->fetchAll(PDO::FETCH_COLUMN));
+        $name=gg_identity_name($c['tables']['stats'],$ggSchema);
+        $st=$db->prepare("SELECT i.serverip,$name AS name FROM $source i LEFT JOIN {$c['tables']['stats']} c ON c.authid=i.authid AND c.serverip=i.serverip WHERE i.authid=?".str_replace(' AND serverip',' AND i.serverip',$ps).' ORDER BY c.timestamp DESC,i.serverip');
+        $st->execute(array_merge([$auth],$pa));$identities=$st->fetchAll();$profile=null;$ggProfile=[];$ggProfileServers=array_column($identities,'serverip');
+        if($identities){$profile=['authid'=>$auth,'serverip'=>'','name'=>gg_latest_identity_name($db,$ggSchema,$auth)??$identities[0]['name']];$st=$db->prepare('SELECT SUM(wins) AS wins,SUM(points) AS points,MAX(streak) AS streak,SUM(wins_tp) AS wins_tp,SUM(points_tp) AS points_tp,MAX(streak_tp) AS streak_tp,MAX(timestamp) AS timestamp FROM '.$c['tables']['stats'].' WHERE authid=?'.$ps);$st->execute(array_merge([$auth],$pa));$profile+=$st->fetch();$ggProfile=gg_lifetime_data($db,$ggSchema,$auth);}
     }
     // Read one latest saved match per server, independently of dashboard filters.
     if ($route === 'overview') {
         $matchTable = $c['tables']['lastgame'];
-        $metadata = $db->query("SELECT m.* FROM $matchTable m JOIN (SELECT serverip, MAX(timestamp) AS latest FROM $matchTable WHERE id=0 GROUP BY serverip) latest ON latest.serverip=m.serverip AND latest.latest=m.timestamp WHERE m.id=0 ORDER BY m.timestamp DESC, m.serverip ASC")->fetchAll();
+        [$mscope,$margs]=gg_scope_table($db,$matchTable,$server);$mst=$db->prepare("SELECT m.* FROM $matchTable m JOIN (SELECT serverip, MAX(timestamp) AS latest FROM $matchTable WHERE id=0$mscope GROUP BY serverip) latest ON latest.serverip=m.serverip AND latest.latest=m.timestamp WHERE m.id=0 ORDER BY m.timestamp DESC, m.serverip ASC");$mst->execute($margs);$metadata=$mst->fetchAll();
         $participants = $db->prepare("SELECT * FROM $matchTable WHERE serverip=:server AND timestamp=:timestamp AND id<>0 ORDER BY level DESC, id ASC");
         foreach ($metadata as $match) {
             $participants->execute(['server' => $match['serverip'], 'timestamp' => $match['timestamp']]);
@@ -151,11 +176,7 @@ try {
         }
     }
     // Select the latest complete match using its metadata row, scoped to one server.
-    $st = $db->prepare('SELECT * FROM ' . $c['tables']['lastgame'] . ' WHERE id=0' . ($server !== '' ? ' AND serverip=:server' : '') . ' ORDER BY timestamp DESC,serverip ASC LIMIT 1');
-    if ($server !== '') {
-        $st->bindValue(':server', $server);
-    }
-    $st->execute();
+    [$ls,$la]=gg_scope_table($db,$c['tables']['lastgame'],$server);$st=$db->prepare('SELECT * FROM '.$c['tables']['lastgame'].' WHERE id=0'.$ls.' ORDER BY timestamp DESC,serverip ASC LIMIT 1');$st->execute($la);
     $meta = $st->fetch() ?: null;
     if ($meta) {
         $st = $db->prepare('SELECT * FROM ' . $c['tables']['lastgame'] . ' WHERE serverip=:s AND timestamp=:t AND id<>0 ORDER BY level DESC,new_points DESC,id ASC');
@@ -164,7 +185,7 @@ try {
     }
 } catch (Throwable $e) {
     $err = translate('error.database');
-    error_log('GunGame dashboard: ' . $e->getMessage());
+    error_log('GunGame dashboard: ' . get_class($e) . ' / ' . $e->getCode());
 }
 
 }

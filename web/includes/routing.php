@@ -44,39 +44,47 @@ function portal_base(): string {
 function portal_path(string $path): string { return portal_base() . ltrim($path, '/'); }
 function portal_rewrite(): bool { return ($GLOBALS['c']['routing']['rewrite'] ?? false) === true; }
 function portal_routes(): array {
-    return ['overview'=>'', 'servers'=>'servers', 'players'=>'players', 'leaderboard'=>'leaderboard', 'top10'=>'hall-of-fame', 'matches'=>'matches', 'credits'=>'credits'];
+    return ['overview'=>'', 'servers'=>'servers', 'players'=>'players', 'leaderboard'=>'leaderboard', 'top10'=>'hall-of-fame', 'matches'=>'matches', 'credits'=>'credits', 'weapons'=>'weapons', 'monitoring'=>'monitoring'];
 }
 /** Central route contract: accepted filters and their actual reader defaults. */
 function portal_filters(): array {
-    return [
-        'overview'=>['mode'=>'solo','sort'=>'wins','server'=>''],
+    $filters = [
+        'monitoring'=>['server'=>'','category'=>'','chart_days'=>0],
+        'weapons'=>['server'=>'','section'=>'weapons','weapon_sort'=>'kills'],
+        'overview'=>['mode'=>'solo','sort'=>'wins','server'=>'','history_game'=>''],
         'servers'=>[], 'server'=>['server'=>''], 'credits'=>[],
         'players'=>['mode'=>'all','sort'=>'name','server'=>'','q'=>'','p'=>1,'per_page'=>25],
-        'leaderboard'=>['mode'=>'all','sort'=>'wins','server'=>'','q'=>'','p'=>1,'per_page'=>25],
-        'top10'=>['mode'=>'all','server'=>''],
-        'matches'=>['mode'=>'all','server'=>'','q'=>'','p'=>1,'map'=>'','from'=>'','to'=>'','limit'=>25],
+        'leaderboard'=>['mode'=>'all','sort'=>'wins','server'=>'','q'=>'','p'=>1,'per_page'=>25,'ep'=>1,'rank_metric'=>'classic'],
+        'top10'=>['rank_metric'=>'classic','mode'=>'all','server'=>'','month'=>''],
+        'matches'=>['mode'=>'all','server'=>'','q'=>'','p'=>1,'map'=>'','from'=>'','to'=>'','limit'=>25,'mid'=>'','ms'=>'','hp'=>1,'chart_days'=>0],
         'match'=>['server'=>'','ts'=>''],
-        'player'=>['player'=>'','server'=>'','mode'=>'solo','return_view'=>'players','return_server'=>'','return_mode'=>'all','return_page'=>1,'return_limit'=>25,'return_sort'=>'','return_q'=>''],
+        'player'=>['player'=>'','server'=>'','mode'=>'solo','tab'=>'overview','weapon_sort'=>'kills','progress_group'=>'','chart_days'=>0,'return_view'=>'players','return_server'=>'','return_mode'=>'all','return_page'=>1,'return_limit'=>25,'return_sort'=>'','return_q'=>'','return_rank_metric'=>'classic','return_ep'=>1,'return_month'=>''],
     ];
+    foreach (['monitoring','weapons','overview','players','leaderboard','top10','matches','player'] as $route) $filters[$route]['history_game']='';
+    foreach (['players','player_names','player_countries','player_sessions'] as $key) $filters['player']['ih_'.$key]=1;
+    return $filters;
 }
 /** Restore list state using the destination route's defaults, not profile filters. */
 function portal_return_params(array $params): array {
-    $view = ($params['return_view'] ?? '') === 'leaderboard' ? 'leaderboard' : 'players';
-    $result = ['view'=>$view];
+    $view = in_array($params['return_view'] ?? '', ['leaderboard','top10'], true) ? $params['return_view'] : 'players';
+    $result = ['view'=>$view,'history_game'=>is_string($params['history_game']??null)?$params['history_game']:''];
     foreach (['server'=>'server','mode'=>'mode','p'=>'page','per_page'=>'limit','sort'=>'sort','q'=>'q'] as $key=>$suffix) {
         $value = $params['return_'.$suffix] ?? null;
-        $result[$key] = is_scalar($value) && $value !== '' ? $value : portal_filters()[$view][$key];
+        $result[$key] = is_scalar($value) && $value !== '' ? $value : (portal_filters()[$view][$key] ?? '');
     }
+    if ($view==='top10') { $result['rank_metric']=$params['return_rank_metric']??'classic'; $result['month']=$params['return_month']??''; }
+    if ($view==='leaderboard') { $result['rank_metric']=$params['return_rank_metric']??'classic'; $result['ep']=$params['return_ep']??1; }
     if (isset($params['lang']) && is_string($params['lang'])) $result['lang'] = $params['lang'];
     return $result;
 }
 function portal_clean(array $params): array {
     $view = $params['view'] ?? 'overview';
+    if (!is_string($view)) $view='overview';
     $defaults = portal_filters()[$view] ?? [];
     $defaults = ['view'=>null,'lang'=>'auto'] + $defaults;
     if ($view === 'player') {
         $return = portal_return_params($params);
-        $defaults['return_sort'] = portal_filters()[$return['view']]['sort'];
+        $defaults['return_sort'] = portal_filters()[$return['view']]['sort'] ?? '';
         $params['return_view'] = $return['view'];
     }
     $result = [];
@@ -90,6 +98,8 @@ function portal_clean(array $params): array {
 function portal_segment(string $value): string { return str_replace('%3A', ':', rawurlencode($value)); }
 function portal_url(array $params): string {
     $view = $params['view'] ?? 'overview';
+    if (!is_string($view)) $view='overview';
+    if (!array_key_exists('history_game',$params) && isset(portal_filters()[$view]['history_game']) && is_string($_GET['history_game']??null)) $params['history_game']=$_GET['history_game'];
     $params = portal_clean($params);
     $path = 'index.php';
     if (portal_rewrite()) {

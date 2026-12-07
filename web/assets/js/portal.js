@@ -24,3 +24,19 @@
     topButton.addEventListener('click', () => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'}));
     language.addEventListener('change', () => language.form.submit());
 })();
+
+// Keep server choices consistent with the selected game; no-JS requests remain server-validated.
+document.querySelectorAll('.gg-scope-picker').forEach(form => {
+    const game = form.querySelector('[data-scope-game]');
+    const server = form.querySelector('[data-scope-server]');
+    if (!game || !server) return;
+    const sync = () => {
+        for (const option of server.options) {
+            const allowed = !option.value || !game.value || option.dataset.game === game.value;
+            option.disabled = !allowed; option.hidden = !allowed;
+        }
+        for (const group of server.querySelectorAll('optgroup')) group.hidden = [...group.children].every(o => o.disabled);
+        if (server.selectedOptions[0]?.disabled) server.value = '';
+    };
+    game.addEventListener('change', sync); sync();
+});

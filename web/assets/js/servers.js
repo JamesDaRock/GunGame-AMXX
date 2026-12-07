@@ -42,7 +42,7 @@
             if (name) {
                 const image = el('img');
                 image.src = typeof path === 'string' && /^assets\/images\/maps\/[a-z0-9_./-]+\.(jpg|png|webp)(\?v=[a-f0-9]{16})?$/.test(path) && !path.includes('..') ? section.dataset.base + path : section.dataset.fallbackImage;
-                image.alt = ''; image.loading = 'lazy';
+                image.alt = ''; image.loading = 'lazy'; image.width = 240; image.height = 140;
                 tile.append(image);
             } else {
                 tile.append(el('div', 'server-map-placeholder', '—'));
@@ -92,7 +92,12 @@
         });
         address.append(copy); identity.append(address);
         if (s.online) {
-            identity.append(el('small', '', s.game === 'cscz' ? 'Counter-Strike: Condition Zero' : 'Counter-Strike 1.6'));
+            const gameNames = {cstrike:'Counter-Strike 1.6', cs16:'Counter-Strike 1.6', czero:'Counter-Strike: Condition Zero', cscz:'Counter-Strike: Condition Zero', css:'Counter-Strike: Source', csgo:'Counter-Strike: Global Offensive'};
+            const gameLine = el('small', 'gg-game-label');
+            if (typeof s.game_image === 'string' && /^assets\/images\/games\/(cstrike|czero|css|csgo)\.gif(\?v=[a-f0-9]{16})?$/.test(s.game_image)) {
+                const icon = el('img'); icon.src = section.dataset.base + s.game_image; icon.alt = ''; icon.width = 24; icon.height = 24; gameLine.append(icon);
+            }
+            gameLine.append(document.createTextNode(gameNames[s.game] || t('unknown'))); identity.append(gameLine);
             const validTime = /^\d{1,3}:[0-5]\d$/.test(s.timeleft || '');
             const node = el('small', 'server-countdown');
             if (validTime) {
@@ -112,7 +117,7 @@
         let facts, bar;
         if (s.online) {
             facts = el('div', 'server-facts');
-            for (const [label, value] of [['players', `${s.players} / ${s.max}`], ['humans', s.bots == null ? '–' : Math.max(0, s.players - s.bots)], ['bots', s.bots ?? '–']]) {
+            for (const [label, value] of [['players', `${s.players} / ${s.max}`], ['humans_a2s', s.bots == null ? '–' : Math.max(0, s.players - s.bots)], ['bots_a2s', s.bots ?? '–']]) {
                 const item = el('div'); item.append(el('small', '', t(label)), el('strong', '', value)); facts.append(item);
             }
             bar = el('progress', 'server-progress'); bar.max = Math.max(1, s.max); bar.value = Math.min(bar.max, s.players); bar.setAttribute('aria-label', t('players'));
@@ -169,7 +174,7 @@
         if (!s.online) article.classList.add('server-card-offline');
         return article;
     }
-    // Totals use public occupancy only; bot/human classification is unchanged.
+    // Totals use public occupancy; classification is applied by the API.
     function renderTotals(servers) {
         if (!totals) return;
         const online = servers.filter(s => s.online);
